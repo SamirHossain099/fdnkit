@@ -111,6 +111,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Python 3.13. Windows matters here specifically: NumPy's default integer is
   32-bit there, which is the kind of platform difference that silently changes
   numerical results rather than raising.
+- The Python 3.9 CI job runs on Ubuntu 24.04. `ubuntu-latest` moved to 26.04,
+  for which no Python 3.9 build is published, so the job failed before it
+  installed anything and the oldest supported version went untested.
 - CI now type-checks the package with mypy, and `mypy` joins the `dev` extras.
   With the marker in place the annotations are part of the public contract, so
   they need a check that keeps them accurate.

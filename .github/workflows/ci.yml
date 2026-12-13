@@ -13,13 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
-        exclude:
-          # 3.9 is tested on Linux only; the two extra runners add nothing for the oldest
-          # interpreter and the matrix is already fifteen jobs without them.
-          - os: windows-latest
-            python-version: "3.9"
-          - os: macos-latest
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          # 3.9 is tested on Linux only, since two more runners add nothing for the oldest
+          # interpreter. The image is pinned because setup-python has no 3.9 build for
+          # Ubuntu 26.04, which is what ubuntu-latest now points to.
+          - os: ubuntu-24.04
             python-version: "3.9"
     steps:
       - uses: actions/checkout@v4
