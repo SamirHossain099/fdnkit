@@ -32,7 +32,10 @@ dropped samples and rejected artifacts are often stored as `nan`. A
 multi-channel array of shape `(n_channels, n_samples)` is also rejected rather
 than flattened into one long series: analyse channels one at a time, or use
 `fdnkit.features.dfa_features` and `mfdfa_features`, which summarise per
-channel and skip, with a warning, any channel that is not finite.
+channel and skip, with a warning, any channel that is not finite. The FODN model
+couples all channels, so it cannot skip one: remove non-finite channels first
+with `fdnkit.preprocessing.flag_bad_channels`, which flags them, or interpolate
+the gap.
 
 ## Multifractal DFA (MFDFA)
 

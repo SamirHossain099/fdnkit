@@ -125,3 +125,31 @@ def test_flag_bad_channels_flags_partially_flat_channel():
     x[1, 200:600] = x[1, 200]  # 20% flat, well above the 5% default
     assert 1 in flag_bad_channels(x)
     assert 1 not in flag_bad_channels(x, max_flat_fraction=None)
+
+
+@pytest.mark.parametrize("bad_value", [np.nan, np.inf, -np.inf])
+def test_flag_bad_channels_flags_non_finite_channel(bad_value):
+    x = np.random.default_rng(0).standard_normal((5, 1000))
+    x[2, 5] = bad_value  # a single dropped sample
+    assert flag_bad_channels(x) == [2]
+
+
+def test_non_finite_channel_does_not_change_the_verdict_on_the_others():
+    # The amplitude check compares each channel with the median across channels,
+    # so one nan used to turn that median into nan and disable the check for the
+    # whole recording, letting the 100x channel through.
+    rng = np.random.default_rng(0)
+    x = rng.standard_normal((6, 2000))
+    x[0] *= 100
+    x[3] = 0.0
+    x[2, 5] = np.nan
+    without = [0, 1, 3, 4, 5]
+    alone = {without[i] for i in flag_bad_channels(x[without])}
+    assert alone == {0, 3}
+    assert set(flag_bad_channels(x)) == alone | {2}
+
+
+def test_flag_bad_channels_when_every_channel_is_non_finite():
+    x = np.random.default_rng(0).standard_normal((3, 500))
+    x[:, 10] = np.nan
+    assert flag_bad_channels(x) == [0, 1, 2]

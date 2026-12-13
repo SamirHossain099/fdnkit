@@ -82,6 +82,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with the label that sorts last as the positive class for ROC-AUC. A label
   column with three or more classes, which previously ran and returned an AUC
   of `nan` with a wrong baseline, now raises a `ValueError`.
+- `flag_bad_channels` now flags any channel containing `nan` or `inf`, and such
+  a channel no longer affects the verdict on the others. A single `nan` sample
+  made the across-channel median amplitude `nan`, and since every comparison
+  with `nan` is false, the amplitude check then passed every channel: in a
+  6-channel recording with one dropped sample, neither the channel holding it
+  nor an unrelated channel at 100 times the normal amplitude was flagged. The
+  quality check was switched off, without a message, by the kind of defect it
+  exists to catch. `fdnkit extract --drop-bad` kept the channel as well and
+  then stopped with a linear-algebra error from the FODN fit. Results for
+  recordings without non-finite samples are unchanged.
 
 ### Changed
 - `FODN.fit` solves the ADMM-LASSO unknown-input step for every timepoint in

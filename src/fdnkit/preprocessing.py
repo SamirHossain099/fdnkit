@@ -120,8 +120,15 @@ def flag_bad_channels(
     A channel is flagged if it is (a) effectively flat, (b) has an
     root-mean-square amplitude more than ``amplitude_z`` robust-SDs from the
     median across channels, (c) spends more than ``max_flat_fraction`` of its
-    samples inside constant runs (saturation, clipping, dropout), or (d) its
-    name starts with a known non-neural prefix (EKG, trigger, DC, ...).
+    samples inside constant runs (saturation, clipping, dropout), (d) its
+    name starts with a known non-neural prefix (EKG, trigger, DC, ...), or
+    (e) contains any ``nan`` or ``inf``.
+
+    Non-finite channels are left out of the median that check (b) compares
+    against, so they do not affect the verdict on the other channels. One
+    non-finite sample is enough to flag a channel, because the DFA, MFDFA and
+    FODN estimators cannot use a channel that holds one. To keep a channel with
+    a short dropout, interpolate the gap before calling this function.
 
     Parameters
     ----------
@@ -146,17 +153,25 @@ def flag_bad_channels(
     n_ch = x.shape[0]
     bad = set()
 
-    std = x.std(axis=1)
-    bad.update(np.where(std < flat_std)[0].tolist())
+    # A nan in one channel would make the across-channel median below nan, and
+    # every comparison with nan is False, so the amplitude check would pass
+    # every channel. The statistics therefore use the finite channels only.
+    is_finite = np.isfinite(x).all(axis=1)
+    bad.update(np.flatnonzero(~is_finite).tolist())
+    finite = np.flatnonzero(is_finite)
 
-    rms = np.sqrt(np.mean(x**2, axis=1))
-    med = np.median(rms)
-    mad = np.median(np.abs(rms - med)) + 1e-12
-    robust_z = 0.6745 * (rms - med) / mad
-    bad.update(np.where(np.abs(robust_z) > amplitude_z)[0].tolist())
+    if finite.size:
+        std = x[finite].std(axis=1)
+        bad.update(finite[std < flat_std].tolist())
+
+        rms = np.sqrt(np.mean(x[finite] ** 2, axis=1))
+        med = np.median(rms)
+        mad = np.median(np.abs(rms - med)) + 1e-12
+        robust_z = 0.6745 * (rms - med) / mad
+        bad.update(finite[np.abs(robust_z) > amplitude_z].tolist())
 
     if max_flat_fraction is not None:
-        for i in range(n_ch):
+        for i in finite.tolist():
             if flat_fraction(x[i], min_length=flat_run_length) > max_flat_fraction:
                 bad.add(i)
 

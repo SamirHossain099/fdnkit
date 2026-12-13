@@ -70,3 +70,22 @@ def test_classify_optimistic_loo(tmp_path, capsys):
     rc = main(["classify", str(out), "--cv", "loo", "--no-permutation"])
     assert rc == 0
     assert "OPTIMISTIC" in capsys.readouterr().out
+
+
+def test_extract_drop_bad_removes_a_channel_with_dropped_samples(tmp_path, capsys):
+    h5py = pytest.importorskip("h5py")
+    from fdnkit.synthetic import synthetic_ieeg
+
+    sig, _ = synthetic_ieeg(n_channels=5, n_samples=2000, seed=0)
+    sig[2, 700:710] = np.nan  # dropped samples, stored the usual way
+    rec_path = tmp_path / "rec.h5"
+    with h5py.File(rec_path, "w") as f:
+        f.create_dataset("data/Signals", data=sig)
+
+    out = tmp_path / "feats.csv"
+    rc = main(["extract", str(rec_path), "--out", str(out), "--drop-bad", "--fodn-iter", "2"])
+    assert rc == 0
+    assert "dropped 1 bad channel(s); kept 4" in capsys.readouterr().out
+    df = pd.read_csv(out)
+    assert len(df) == 2
+    assert df.notna().all().all()

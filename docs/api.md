@@ -59,7 +59,8 @@ surface. In a Python session, `help(fdnkit.mfdfa.mfdfa)` gives full detail.
 ## `fdnkit.preprocessing`
 
 - `zscore(signals, axis=-1)`.
-- `flag_bad_channels(signals, channel_names=None, *, max_flat_fraction=0.05, ...) -> list[int]`.
+- `flag_bad_channels(signals, channel_names=None, *, max_flat_fraction=0.05, ...) -> list[int]`:
+  flat, partly flat, amplitude-outlier, non-neural by name, or containing any `nan` or `inf`.
 - `find_flat_runs(signal, min_length=16, atol=0.0) -> ndarray` of `[start, stop)` bounds:
   constant runs from saturation, clipping, or dropout.
 - `flat_fraction(signal, min_length=16, atol=0.0) -> float`: share of samples in such runs.
