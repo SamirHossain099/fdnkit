@@ -6,6 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-13
+
+Most of this release makes FDNkit report bad input instead of returning a
+plausible wrong number. Code that passed such input without noticing may now see
+a `ValueError` or a `RuntimeWarning`, and `flag_bad_channels` may return more
+channels. Non-integer scales are rounded instead of truncated, which changes
+results for grids built with `np.geomspace` or `np.logspace`. With `order` 3 or
+higher, `scales` must now be given explicitly. Valid input on the default scales
+with `order` 1 or 2 gives the same results as 1.1.0, to floating-point rounding
+for FODN.
+
 ### Added
 - Regression tests pinning the scale invariance of `h(q)`. Multiplying a signal
   by a positive constant cannot change its scaling exponents, and `rel_floor`
