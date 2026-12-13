@@ -103,7 +103,14 @@ class ClassificationResult:
 
 def make_classifier(C: float = 1.0, max_iter: int = 1000):
     """Standard-scaler + logistic-regression pipeline used throughout."""
-    return make_pipeline(StandardScaler(), LogisticRegression(C=C, max_iter=max_iter))
+    model = LogisticRegression(max_iter=max_iter)
+    # scikit-learn 1.10 replaced C with alpha = 1 / C and warns on every fit that
+    # still sets C, which is once per fold and permutation. 1.14 removes it.
+    if "alpha" in model.get_params():
+        model.set_params(alpha=1.0 / C)
+    else:
+        model.set_params(C=C)
+    return make_pipeline(StandardScaler(), model)
 
 
 def _bootstrap_ci(y_true, y_pred, n_boot=1000, seed=0):

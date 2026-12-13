@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -137,3 +139,21 @@ def test_make_classifier_is_fittable():
     y = (X[:, 0] > 0).astype(int)
     clf.fit(X, y)
     assert clf.predict(X).shape == (20,)
+
+
+@pytest.mark.parametrize("C", [0.1, 1.0, 10.0])
+def test_make_classifier_applies_C_without_deprecation_warnings(C):
+    # scikit-learn 1.10 renamed the regularisation parameter. Check the strength
+    # through the condition that defines it, w = C * X'(y - p) at the optimum,
+    # so the test means the same thing whichever name the library uses.
+    rng = np.random.default_rng(0)
+    X = rng.standard_normal((200, 3))
+    y = (X[:, 0] + rng.standard_normal(200) > 0).astype(int)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        # Solve tightly: C multiplies the solver's leftover gradient in the check.
+        clf = make_classifier(C=C).set_params(logisticregression__tol=1e-10).fit(X, y)
+    Xs = clf[0].transform(X)
+    w = clf[-1].coef_.ravel()
+    residual = y - clf.predict_proba(X)[:, 1]
+    assert np.allclose(w, C * Xs.T @ residual, atol=1e-5 * np.abs(w).max())

@@ -103,6 +103,12 @@ for FODN.
   exists to catch. `fdnkit extract --drop-bad` kept the channel as well and
   then stopped with a linear-algebra error from the FODN fit. Results for
   recordings without non-finite samples are unchanged.
+- `classify` no longer floods the terminal with warnings on scikit-learn 1.10.
+  That release renamed the `C` parameter of `LogisticRegression` to
+  `alpha = 1 / C` and warns on every fit that still sets `C`, which here means
+  once per fold and permutation, and it will remove `C` in 1.14. The strength is
+  now passed under the name the installed version uses.
+  `make_classifier(C=...)` is unchanged.
 
 ### Changed
 - `FODN.fit` solves the ADMM-LASSO unknown-input step for every timepoint in
