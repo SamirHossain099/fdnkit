@@ -127,7 +127,7 @@ FDNkit's numerical core is checked against ground truth (see `tests/`):
 If you use FDNkit, please cite the software:
 
 > Hossain, S. (2026). *FDNkit: Fractional Dynamical Network & Multifractal
-> toolkit for intracranial EEG* (v1.2.0). Zenodo.
+> toolkit for intracranial EEG* (v1.2.1). Zenodo.
 > https://doi.org/10.5281/zenodo.22366240
 
 (`10.5281/zenodo.22366240` always resolves to the latest release; cite
