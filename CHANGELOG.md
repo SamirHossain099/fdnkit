@@ -6,7 +6,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [1.2.1] - 2026-12-13
+## [1.2.1] - 2026-12-14
 
 If you ran `FODN`, `fit_fodn` or `fdnkit extract` on recordings in volts without
 z-scoring, rerun those analyses: the coupling matrix and everything derived from
