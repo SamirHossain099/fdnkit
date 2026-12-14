@@ -23,7 +23,8 @@ surface. In a Python session, `help(fdnkit.mfdfa.mfdfa)` gives full detail.
 
 - `fit_fodn(x, *, num_inputs=None, num_fract=50, n_iter=10, lambda_=0.5) -> FODNResult`:
   fit and summarize a fractional-order dynamical network for a
-  `(n_channels, n_timepoints)` array.
+  `(n_channels, n_timepoints)` array. Z-score the channels first: `lambda_` is in
+  the units of the signal.
 - `FODN(...)`: the estimator class (`.fit(x)`, `.result()`).
 - `FODNResult`: fields: `alpha`, `coupling`, `eigenvalues`, `leading_eig`,
   `dominant_eigvec`, `sparseness`.

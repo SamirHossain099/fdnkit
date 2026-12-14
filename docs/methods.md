@@ -67,6 +67,12 @@ linear system. For each channel it:
    squares, then refines it with an ADMM-LASSO unknown-input step that promotes
    sparsity.
 
+Z-score the channels before fitting. The fractional orders and the least-squares
+step do not depend on the units of the signal, but the LASSO weight `lambda_` is
+a penalty in those units. On a recording in volts, which is what `load_edf`
+returns, the default is large enough to switch the unknown-input step off. In
+tests on synthetic signals that moved the coupling matrix by up to about 3 percent.
+
 From `A`, FDNkit reports the **leading eigenvalue** (spectral radius, a
 network-gain / stability proxy), the **dominant eigenvector** magnitude
 (per-channel hub scores), and **sparseness** (fraction of appreciable edges).

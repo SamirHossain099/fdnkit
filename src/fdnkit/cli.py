@@ -124,7 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     pe.add_argument("--window", type=float, default=1.0, help="window length (seconds)")
     pe.add_argument("--fs", type=float, default=1000.0, help="sampling rate for HDF5 without a time vector")
     pe.add_argument("--group", default=None, help="group/subject id to tag rows with")
-    pe.add_argument("--zscore", action="store_true", help="z-score channels before analysis")
+    pe.add_argument("--zscore", action="store_true", help="z-score channels before analysis (recommended for FODN)")
     pe.add_argument("--drop-bad", action="store_true", help="auto-drop flat/EKG/DC channels")
     pe.add_argument("--no-fodn", action="store_true", help="skip the (slow) FODN features")
     pe.add_argument("--fodn-iter", type=int, default=5, help="FODN ADMM iterations")

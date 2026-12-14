@@ -6,6 +6,27 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- `FODN` no longer underestimates coupling on recordings stored in volts. The
+  least-squares step adds a small ridge to stay invertible, and its size was a
+  fixed `1e-8`, which rivals the signal itself once amplitudes are in volts.
+  `load_edf` returns volts and `fdnkit extract` z-scores only with `--zscore`,
+  so this could happen without any warning. On synthetic recordings cut into
+  1000-sample windows the leading eigenvalue was off by about 0.1% at
+  100 microvolts, 9% at 10 microvolts and 91% at 1 microvolt, and by more in
+  shorter windows. The ridge is now `1e-8` of each channel's mean power. Results
+  for z-scored signals and for signals in microvolts agree with 1.2.0 to within
+  1e-9. `lambda_` is still a penalty in the units of the signal, which is now
+  documented, so z-scoring first remains the recommended workflow.
+- `FODN` accepts `num_fract` above 170, which overflowed the gamma function and
+  stopped the fit with an error about infs or NaNs. The fractional-difference
+  weights now come from their recurrence, which is also finite at integer orders.
+- Fitting the same `FODN` object again no longer reuses the number of unknown
+  inputs worked out for the previous recording, which changed the result on
+  a recording with fewer channels or failed outright. The resolved value is in the
+  new `num_inputs_` attribute and `num_inputs` keeps what the user passed.
+  Asking for more inputs than channels raises a `ValueError` that says so.
+
 ## [1.2.0] - 2026-12-13
 
 Most of this release makes FDNkit report bad input instead of returning a

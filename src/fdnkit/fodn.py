@@ -15,11 +15,14 @@ The model underlies the "fractional dynamical network" features in Beeram et al.
 (2026, *Front. Netw. Physiol.* 6:1768476); the underlying method is due to
 Gupta, Pequito & Bogdan (2018) and Xue & Bogdan (2017).
 
-The numerical procedure is unchanged from the validated source. The one structural
-difference is that the ADMM-LASSO step solves every timepoint's unknown-input problem
-in a single batch rather than one timepoint at a time; each column still follows the
-serial iteration exactly (see :meth:`FODN._lasso`). The public surface (:class:`FODN`,
-:func:`fit_fodn`, :class:`FODNResult`) is new.
+The numerical procedure is that of the validated source, with two differences. The
+ADMM-LASSO step solves every timepoint's unknown-input problem in a single batch
+rather than one timepoint at a time; each column still follows the serial iteration
+exactly (see :meth:`FODN._lasso`). The ridge that keeps the least-squares step
+invertible is sized from each channel's power instead of being a fixed ``1e-8``, so
+it stays negligible whatever units the signal is in (see
+:meth:`FODN._least_squares`). The public surface (:class:`FODN`, :func:`fit_fodn`,
+:class:`FODNResult`) is new.
 """
 
 from __future__ import annotations
@@ -28,7 +31,6 @@ from dataclasses import dataclass
 
 import numpy as np
 import scipy.linalg as LA
-from scipy.special import gamma
 
 __all__ = ["HaarWaveletTransform", "FODN", "FODNResult", "fit_fodn"]
 
@@ -113,14 +115,17 @@ class FODN:
     Parameters
     ----------
     num_inputs : int, optional
-        Number of unknown inputs for the LASSO step. Defaults to
-        ``floor(n_channels / 2)``.
+        Number of unknown inputs for the LASSO step, at most ``n_channels``.
+        Defaults to ``floor(n_channels / 2)``.
     num_fract : int
         Truncation length of the Grunwald-Letnikov fractional-difference kernel.
     n_iter : int
         Number of ADMM refinement iterations.
     lambda_ : float
-        LASSO sparsity weight for the unknown-input estimate.
+        LASSO sparsity weight for the unknown-input estimate. It is a penalty in
+        the units of the signal, so its effect depends on amplitude: the default
+        suits z-scored channels, and on a recording in volts it is large enough
+        to switch the unknown inputs off. Z-score first, or rescale ``lambda_``.
     verbose : bool
         Print per-iteration MSE and timing.
 
@@ -130,6 +135,8 @@ class FODN:
         Per-channel fractional orders.
     coupling_ : numpy.ndarray
         Final coupling matrix ``A``.
+    num_inputs_ : int
+        Number of unknown inputs used, with the default resolved.
     """
 
     def __init__(self, num_inputs=None, num_fract=50, n_iter=10, lambda_=0.5, verbose=False):
@@ -150,6 +157,7 @@ class FODN:
         self._pre = None
         self.alpha_ = None
         self.coupling_ = None
+        self.num_inputs_ = None
 
     # ---- fractional order estimation ---------------------------------------
     def _fractional_order(self, x):
@@ -174,12 +182,21 @@ class FODN:
     def _estimate_order(self, x):
         self._order = np.array([self._fractional_order(x[i, :]) for i in range(self._n_ch)])
 
+    @staticmethod
+    def _difference_kernel(order, num_fract):
+        """Grunwald-Letnikov weights ``Gamma(j - order) / (Gamma(-order) Gamma(j + 1))``.
+
+        Built from the ratio of successive weights, ``(j - 1 - order) / j``. The
+        gamma functions themselves overflow from ``j = 171`` and have poles at
+        non-negative integer orders, where the weights are finite.
+        """
+        j = np.arange(1, num_fract + 1)
+        return np.concatenate(([1.0], np.cumprod((j - 1 - order) / j)))
+
     def _update_z(self, x):
         self._z = np.empty((self._n_ch, self._k))
-        j = np.arange(0, self.num_fract + 1)
         for i in range(self._n_ch):
-            prefactor = gamma(-self._order[i] + j) / gamma(-self._order[i]) / gamma(j + 1)
-            y = np.convolve(x[i, :], prefactor)
+            y = np.convolve(x[i, :], self._difference_kernel(self._order[i], self.num_fract))
             self._z[i, :] = y[: self._k]
 
     # ---- coupling matrix ----------------------------------------------------
@@ -188,23 +205,34 @@ class FODN:
         b[np.abs(a) > 0.01] = a[np.abs(a) > 0.01]
         _, r = LA.qr(b)
         col_ind = np.where(np.abs(np.diag(r)) > 1e-7)
-        if np.size(col_ind[0]) < self.num_inputs:
+        if np.size(col_ind[0]) < self.num_inputs_:
             self._b = np.vstack(
-                (np.eye(self.num_inputs), np.zeros((self._n_ch - self.num_inputs, self.num_inputs)))
+                (np.eye(self.num_inputs_), np.zeros((self._n_ch - self.num_inputs_, self.num_inputs_)))
             )
         else:
-            col_ind = col_ind[0][: self.num_inputs]
+            col_ind = col_ind[0][: self.num_inputs_]
             self._b = b[:, col_ind]
-        if np.linalg.matrix_rank(b) < self.num_inputs:
+        if np.linalg.matrix_rank(b) < self.num_inputs_:
             # fall back to a well-conditioned selector instead of failing
             self._b = np.vstack(
-                (np.eye(self.num_inputs), np.zeros((self._n_ch - self.num_inputs, self.num_inputs)))
+                (np.eye(self.num_inputs_), np.zeros((self._n_ch - self.num_inputs_, self.num_inputs_)))
             )
 
     def _least_squares(self, y, x):
         x_use = np.vstack((np.zeros((1, self._n_ch)), x[:-1, :]))
-        reg = 1e-8 * np.eye(x_use.shape[1])  # avoid singular normal equations
-        a = np.matmul(np.matmul(y.T, x_use), LA.inv(np.matmul(x_use.T, x_use) + reg))
+        gram = np.matmul(x_use.T, x_use)
+        # A small ridge avoids singular normal equations. It is relative to each
+        # channel's mean power, because a fixed value is not small in every unit.
+        # On signals stored in volts a ridge of 1e-8 rivals the gram matrix and
+        # shrinks the coupling, the more so the quieter and shorter the signal.
+        # For unit-variance channels this equals the fixed 1e-8. A silent channel has no power to scale by and any positive
+        # value gives it zero coupling. The inverse is taken with the channels
+        # scaled to unit power, which is the same solution and stays accurate
+        # when their amplitudes differ by orders of magnitude.
+        power = np.diag(gram) / self._k
+        rms = np.sqrt(np.where(power > 0, power, 1.0))
+        inverse = LA.inv(gram / np.outer(rms, rms) + 1e-8 * np.eye(rms.size))
+        a = np.matmul(np.matmul(y.T, x_use) / rms, inverse) / rms
         mse = LA.norm(y - np.matmul(x_use, a.T), axis=0) ** 2 / self._k
         return a, np.mean(mse)
 
@@ -304,12 +332,18 @@ class FODN:
             raise ValueError("FODN needs more than one channel")
         if self._k < self._n_ch:
             raise ValueError("number of timepoints must be >= number of channels")
-        if self.num_inputs is None:
-            self.num_inputs = int(np.floor(self._n_ch / 2))
-        self.num_inputs = max(1, int(self.num_inputs))
+        # Resolved into a separate attribute so that refitting on a recording with
+        # a different channel count does not reuse the previous default.
+        n_inputs = self._n_ch // 2 if self.num_inputs is None else int(self.num_inputs)
+        self.num_inputs_ = max(1, n_inputs)
+        if self.num_inputs_ > self._n_ch:
+            raise ValueError(
+                f"num_inputs ({self.num_inputs_}) cannot exceed the number of "
+                f"channels ({self._n_ch})"
+            )
 
         self._a_hist = np.empty((self.n_iter + 1, self._n_ch, self._n_ch))
-        self._u = np.zeros((self.num_inputs, self._k))
+        self._u = np.zeros((self.num_inputs_, self._k))
 
         self._estimate_order(x)
         self._update_z(x)

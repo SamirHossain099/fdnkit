@@ -36,6 +36,9 @@ original single-purpose research tool and records what changed.
   the precise property of real recordings that triggers it is not characterized here.
 - FODN order-estimation `log2` of zero variance: floored at `1e-10` (as in the
   source) and documented.
+- FODN least-squares ridge: the source added a fixed `1e-8`, which shrank the
+  coupling matrix for signals in volts. It is now `1e-8` of each channel's mean
+  power, which is the same value for unit-variance channels.
 - Rank-deficient heuristic `B` matrix previously raised: now falls back to a
   standard-basis selector.
 - Silent `except: print(...)` blocks in `fracOrdUU.fit`: replaced with explicit
