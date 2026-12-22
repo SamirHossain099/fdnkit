@@ -17,6 +17,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   unpermuted score match the reported accuracy. Where every training fold has
   both classes the p-value is unchanged.
 
+### Tests
+- `load_edf` is now tested, against an EDF file written byte by byte in the
+  test so no EDF writer is needed. It was the one public loader with no test,
+  and the 1.2.1 FODN fix and the z-scoring advice in the docs both rest on its
+  returning volts whatever unit the file stores. The test pins that conversion,
+  along with the channel names, sampling rate and time vector. MNE-Python is
+  added to the `dev` extra so the test runs in CI rather than being skipped.
+
 ## [1.2.1] - 2026-12-14
 
 If you ran `FODN`, `fit_fodn` or `fdnkit extract` on recordings in volts without
