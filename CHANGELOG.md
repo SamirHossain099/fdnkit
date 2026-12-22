@@ -6,6 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- `classify` no longer fails in its default permutation test when one subject
+  holds every trial of a class, as happens when a label is a property of the
+  subject or a cohort is small. Holding that subject out leaves a training fold
+  with a single class. `classify` already predicted that class for such a fold,
+  but the permutation test refits the same folds through scikit-learn and
+  stopped with a solver error, so the call failed unless `permutation=False`
+  was passed. The permutation test now applies the same rule, which makes its
+  unpermuted score match the reported accuracy. Where every training fold has
+  both classes the p-value is unchanged.
+
 ## [1.2.1] - 2026-12-14
 
 If you ran `FODN`, `fit_fodn` or `fdnkit extract` on recordings in volts without

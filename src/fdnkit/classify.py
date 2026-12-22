@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, ClassifierMixin, clone
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
@@ -111,6 +112,34 @@ def make_classifier(C: float = 1.0, max_iter: int = 1000):
     else:
         model.set_params(C=C)
     return make_pipeline(StandardScaler(), model)
+
+
+class _SingleClassFallback(ClassifierMixin, BaseEstimator):
+    """Predict the training class when a fold's training set holds only one.
+
+    :func:`classify` does this inline for its own folds. The permutation test
+    refits the estimator on the same folds through scikit-learn, which would
+    otherwise stop with a solver error, so it gets the same rule through this
+    wrapper and scores the folds the way the reported accuracy does.
+    """
+
+    def __init__(self, estimator):
+        self.estimator = estimator
+
+    def fit(self, X, y):
+        self.classes_ = np.unique(y)
+        if len(self.classes_) < 2:
+            self.constant_ = self.classes_[0]
+            self.estimator_ = None
+        else:
+            self.constant_ = None
+            self.estimator_ = clone(self.estimator).fit(X, y)
+        return self
+
+    def predict(self, X):
+        if self.estimator_ is None:
+            return np.full(len(X), self.constant_)
+        return self.estimator_.predict(X)
 
 
 def _bootstrap_ci(y_true, y_pred, n_boot=1000, seed=0):
@@ -253,10 +282,11 @@ def classify(
 
     perm_p = perm_chance = None
     if permutation:
+        perm_est = _SingleClassFallback(est)
         if cv == "loso":
             cv_obj = LeaveOneGroupOut()
             score, perm_scores, perm_p = permutation_test_score(
-                est, X, y, groups=groups, cv=cv_obj, scoring="accuracy",
+                perm_est, X, y, groups=groups, cv=cv_obj, scoring="accuracy",
                 n_permutations=n_permutations, random_state=random_state, n_jobs=1,
             )
             perm_chance = float(np.mean(perm_scores))
@@ -264,7 +294,7 @@ def classify(
             cv_obj = StratifiedGroupKFold(n_splits=min(n_splits, len(np.unique(groups))),
                                           shuffle=True, random_state=random_state)
             score, perm_scores, perm_p = permutation_test_score(
-                est, X, y, groups=groups, cv=cv_obj, scoring="accuracy",
+                perm_est, X, y, groups=groups, cv=cv_obj, scoring="accuracy",
                 n_permutations=n_permutations, random_state=random_state, n_jobs=1,
             )
             perm_chance = float(np.mean(perm_scores))

@@ -157,3 +157,34 @@ def test_make_classifier_applies_C_without_deprecation_warnings(C):
     w = clf[-1].coef_.ravel()
     residual = y - clf.predict_proba(X)[:, 1]
     assert np.allclose(w, C * Xs.T @ residual, atol=1e-5 * np.abs(w).max())
+
+
+@pytest.mark.parametrize("cv", ["loso", "group_kfold"])
+def test_permutation_runs_when_one_subject_holds_a_whole_class(cv):
+    # Every class-1 trial comes from subject A, so the fold that holds A out
+    # trains on class 0 alone. classify predicts the training class there, and
+    # the default permutation test refits the same folds, so it must too
+    # rather than stopping with a solver error.
+    rng = np.random.default_rng(0)
+    groups = np.repeat(["A", "B", "C", "D"], 10)
+    y = (groups == "A").astype(int)
+    X = rng.standard_normal((40, 3)) + y[:, None]
+    res = classify(X, y, groups=groups, cv=cv, n_splits=4, n_permutations=50)
+    assert res.permutation_p is not None
+    assert 0.0 < res.permutation_p <= 1.0
+    assert np.isfinite(res.permutation_chance)
+
+
+def test_permutation_p_matches_scikit_learn_on_ordinary_folds():
+    # Where no training fold is single-class the fallback must not change the
+    # permutation test at all.
+    from sklearn.model_selection import LeaveOneGroupOut, permutation_test_score
+
+    X, y, g = _make_dataset(sep=0.5, seed=3)
+    res = classify(X, y, groups=g, cv="loso", n_permutations=100, bootstrap=False)
+    _, perm_scores, p = permutation_test_score(
+        make_classifier(), X, y, groups=g, cv=LeaveOneGroupOut(),
+        scoring="accuracy", n_permutations=100, random_state=0, n_jobs=1,
+    )
+    assert res.permutation_p == pytest.approx(p)
+    assert res.permutation_chance == pytest.approx(float(np.mean(perm_scores)))
